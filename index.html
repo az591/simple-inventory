@@ -1,0 +1,229 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Simple Inventory</title>
+  <style>
+    :root{
+      --border:#e5e7eb;
+      --bg:#f7f7fb;
+      --row:#ffffff;
+      --row-alt:#fafafa;
+      --head:#f3f4f6;
+      --text:#111827;
+      --muted:#6b7280;
+      --primary:#2563eb;
+      --danger:#dc2626;
+    }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 24px; background:var(--bg); color:var(--text); }
+    h1 { margin: 0 0 16px; }
+    .card { background:#fff; border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:16px; }
+    .row { display:flex; gap:12px; flex-wrap:wrap; }
+    .row > * { flex:1; min-width:220px; }
+    label { display:block; font-size:12px; color:var(--muted); margin-bottom:6px; }
+    input, button { padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-size:14px; }
+    input:focus { outline:2px solid #2563eb33; }
+    button { cursor:pointer; }
+    .btn { background:var(--primary); color:#fff; border:none; }
+    .btn-outline { background:#fff; color:var(--primary); border:1px solid var(--primary); }
+    .btn-danger { background:var(--danger); color:#fff; border:none; }
+    .muted { color:var(--muted); font-size:12px; }
+
+    /* ---- Table Formatting ---- */
+    .table-wrap { overflow:auto; max-height: 60vh; border:1px solid var(--border); border-radius: 10px; }
+    table { width:100%; border-collapse:separate; border-spacing:0; text-align:center; } /* Center alignment */
+    thead th {
+      position: sticky; top: 0; z-index: 1;
+      background: var(--head); border-bottom:1px solid var(--border);
+      font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.02em;
+      padding:10px 12px; white-space:nowrap;
+      text-align:center;
+    }
+    tbody td {
+      padding:10px 12px; border-bottom:1px solid var(--border);
+      background:var(--row);
+      text-align:center;
+    }
+    tbody tr:nth-child(even) td { background: var(--row-alt); }
+    tbody tr:hover td { background:#f0f7ff; }
+    .sku { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size:13px; color:#374151; }
+    .name { font-weight:500; }
+    .actions { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+    @media (max-width: 560px) {
+      .actions { flex-direction: column; }
+    }
+
+    .card-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+    .tools { display:flex; gap:8px; flex-wrap:wrap; }
+  </style>
+</head>
+<body>
+  <h1>Simple Inventory</h1>
+
+  <!-- Add Item -->
+  <div class="card">
+    <h3 style="margin:0 0 12px;">Add New Item</h3>
+    <form id="addForm" onsubmit="addItem(event)">
+      <div class="row">
+        <div>
+          <label>SKU</label>
+          <input id="skuInput" placeholder="e.g., ABC-001" required />
+        </div>
+        <div>
+          <label>Name</label>
+          <input id="nameInput" placeholder="Item name" required />
+        </div>
+        <div>
+          <label>Price (per unit)</label>
+          <input id="priceInput" type="number" min="0" step="0.01" placeholder="0.00" required />
+        </div>
+        <div>
+          <label>Stock (qty)</label>
+          <input id="stockInput" type="number" min="0" step="1" placeholder="0" required />
+        </div>
+      </div>
+      <div style="margin-top:12px;">
+        <button class="btn" type="submit">Add Item</button>
+        <button class="btn-outline" type="button" onclick="clearForm()">Clear</button>
+      </div>
+      <div class="muted" style="margin-top:8px;">Saved to your browser (LocalStorage).</div>
+    </form>
+  </div>
+
+  <!-- Inventory Table -->
+  <div class="card">
+    <div class="card-header">
+      <h3 style="margin:0;">Inventory</h3>
+      <div class="tools">
+        <input id="searchInput" placeholder="Search by name or SKU…" oninput="renderTable()" />
+        <button class="btn-danger" onclick="clearAll()">Clear All</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>SKU</th>
+            <th>Name</th>
+            <th>Price</th>
+            <th>Stock</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+
+    <div style="margin-top:12px;">
+      <strong>Total Items:</strong> <span id="metricItems">0</span>
+    </div>
+  </div>
+
+  <script>
+    const LS_KEY = 'simple_inventory_v1';
+    let items = JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+
+    function save() {
+      localStorage.setItem(LS_KEY, JSON.stringify(items));
+      renderTable();
+    }
+
+    function addItem(ev) {
+      ev.preventDefault();
+      const sku = document.getElementById('skuInput').value.trim();
+      const name = document.getElementById('nameInput').value.trim();
+      const price = Number(document.getElementById('priceInput').value || 0);
+      const stock = Number(document.getElementById('stockInput').value || 0);
+
+      if (!sku || !name) { alert('SKU and Name are required'); return; }
+      if (items.some(x => x.sku.toLowerCase() === sku.toLowerCase())) {
+        alert('SKU already exists.');
+        return;
+      }
+
+      items.push({ id: Date.now(), sku, name, price, stock });
+      save();
+      clearForm();
+    }
+
+    function clearForm() {
+      document.getElementById('skuInput').value = '';
+      document.getElementById('nameInput').value = '';
+      document.getElementById('priceInput').value = '';
+      document.getElementById('stockInput').value = '';
+      document.getElementById('skuInput').focus();
+    }
+
+    function sellItem(id) {
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+      const qty = Number(prompt(`Sell quantity for "${item.name}" (current stock: ${item.stock})`, 1));
+      if (!qty || qty <= 0) return;
+      item.stock = Math.max(0, Number(item.stock || 0) - qty);
+      save();
+    }
+
+    function quickAdjust(id, delta) {
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+      item.stock = Math.max(0, Number(item.stock || 0) + delta);
+      save();
+    }
+
+    function deleteItem(id) {
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+      if (!confirm(`Delete "${item.name}"?`)) return;
+      items = items.filter(i => i.id !== id);
+      save();
+    }
+
+    function renderTable() {
+      const q = (document.getElementById('searchInput').value || '').toLowerCase().trim();
+      const rows = items
+        .filter(i => !q || (i.name.toLowerCase().includes(q) || i.sku.toLowerCase().includes(q)))
+        .sort((a,b) => (a.name || '').localeCompare(b.name || ''));
+
+      const tbody = document.getElementById('tbody');
+      tbody.innerHTML = rows.map(i => `
+        <tr>
+          <td class="sku">${escapeHtml(i.sku)}</td>
+          <td class="name">${escapeHtml(i.name)}</td>
+          <td>$${Number(i.price || 0).toFixed(2)}</td>
+          <td>${Number(i.stock || 0)}</td>
+          <td>
+            <div class="actions">
+              <button class="btn-outline" onclick="sellItem(${i.id})">Sell</button>
+              <button class="btn-outline" onclick="quickAdjust(${i.id}, 1)">+1</button>
+              <button class="btn-outline" onclick="quickAdjust(${i.id}, -1)">-1</button>
+              <button class="btn-danger" onclick="deleteItem(${i.id})">Delete</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+
+      document.getElementById('metricItems').textContent = items.length;
+    }
+
+    function escapeHtml(s) {
+      return (s ?? '').toString()
+        .replaceAll('&','&amp;')
+        .replaceAll('<','&lt;')
+        .replaceAll('>','&gt;')
+        .replaceAll('"','&quot;')
+        .replaceAll("'","&#39;");
+    }
+
+    function clearAll() {
+      if (!confirm('Clear all items from LocalStorage?')) return;
+      items = [];
+      save();
+    }
+
+    window.addEventListener('DOMContentLoaded', renderTable);
+  </script>
+</body>
+</html>
